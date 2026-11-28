@@ -10,6 +10,69 @@ the lowest of these layers that can show it.
 | Simulated host | Whole workflows through the flows and the TUI, against a fake libvirt, guest agent and journal that fail as real ones do | Being built (see below) | In the gate, every change |
 | Live suite | What only real VMs show: the guest service installing and reporting in, the control channel, restarts, what is on the screen | `cargo xtask live` | On a host set up for it, before a release and after any change to a flow, the TUI's tasks, the guest or libvirt code |
 
+## Verification tiers
+
+Choose the highest applicable tier from the actual diff, not the task title.
+Every change still requires the repository gate; the tiers add evidence,
+they do not replace it.
+
+| Tier | Change | Additional verification |
+|---|---|---|
+| 0 | Prose and comments only | Review the entire diff, links and commands; no live suite needed. |
+| 1 | Internal logic, refactoring, build or test tooling | Focused unit/regression tests; check affected platforms and existing contracts. |
+| 2 | CLI, TUI, guided flows, configuration and operator workflows | Full affected user journeys, including refusal, cancellation, failure, recovery and observed final state; live scenarios for changed flows or TUI tasks. |
+| 3 | Controller, memory policy, protocol, guest service, libvirt or deployment changes | Relevant live scenarios plus baseline/candidate comparison of safety invariants and any affected timing, memory or resource usage; package/install checks when deployment changes. |
+
+The simulated host is not complete. Use its implemented cases, and the
+live suite for missing workflow coverage; record untested paths rather than
+treating missing coverage as a pass. A TUI render or simulated task-completion
+test does not establish that the real operation completes.
+
+For an operator workflow, follow the actual entry point through validation,
+questions, shared operation, backend effect and final UI/CLI result.
+Check the real or simulated authoritative state, including persistence across
+reload/restart where relevant. Check that a declined or failed operation
+does not falsely report success or leave inconsistent state. Verify that
+equivalent CLI and TUI actions use the same semantics.
+
+For a performance or safety-sensitive change compare the same scenario,
+workload, environment and settings before and after the change. Record the
+source identities, raw measurements and units; never estimate a measurement
+that was not made. Relevant invariants include host reserve, per-VM bounds,
+request ordering, and reconciliation after failure. Run live tests only
+under the host permissions in [AGENTS.md](../AGENTS.md).
+
+## Evidence and review
+
+Use a clean checkout or separate worktree based on the current target branch
+for merge verification. Record the exact tested source identity (including
+a dirty-tree identity if applicable). Review the entire diff, not just
+passing checks, and compare failing tests against the base when useful.
+Retain existing assertions; do not mask failures by skipping or weakening
+tests. Report deliberate skips and missing environments separately.
+
+A PR or handover should include this compact report:
+
+```text
+source: <commit or dirty build identity>
+base: <commit, if compared>
+tier: <0–3 and reason>
+environment: <OS, relevant Rust/libvirt/QEMU/guest versions>
+checks: <exact commands and observed exit status>
+tests: <actual passed/failed/ignored/skipped counts, or not run>
+workflows: <scenarios, outcomes and report paths>
+regressions: <measured differences or not applicable/not measured>
+not tested: <missing coverage and reason>
+review: <findings or none after reviewing the diff>
+verdict: ready for review | not yet: <blocker>
+AI assistance: <tool, exact model if known, role>
+```
+
+A successful gate alone is not evidence that a live workflow works.
+Do not declare readiness while required evidence or critical fixes are
+outstanding. Where test output does not provide counts, state that rather
+than deriving invented totals.
+
 ## Unit tests
 
 `cargo xtask gate local` runs them all. The TUI's tests draw each screen
