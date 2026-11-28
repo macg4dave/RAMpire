@@ -25,6 +25,37 @@ code").
 `xtask` depends on the host and operations crates, so it builds only on Linux. The core
 and shared guest crates build anywhere.
 
+## Engineering and review
+
+The workspace table above is the architectural ownership map. Keep policy
+and wire contracts in the core, guest behaviour in the guest crates,
+host/controller behaviour in the host, and operator workflows in
+`rampire-ops`. The binary and TUI adapt those operations rather than
+reimplementing them. Keep one source of truth for settings, commands,
+validation and key bindings. Before adding a helper or dependency, look for
+an existing implementation. Extract a shared responsibility when it removes
+real duplication, not to create speculative layers.
+
+Keep changes focused and reviewable. For substantial refactoring, establish
+behavioural tests first, move one responsibility at a time, then verify the
+unchanged public contracts before adding new behaviour. Preserve existing
+safety checks, state ordering and error semantics. Use existing gate and
+test infrastructure rather than parallel one-off tooling. Add automated
+checks for important new invariants when they can be expressed reliably.
+
+The [AI instructions](../AGENTS.md) apply to agents, and the
+[testing guide](testing.md#verification-tiers) defines risk-based evidence.
+Check open work for duplication, review the complete diff, and describe
+what changed, why, observed verification and remaining limitations in a
+PR. No repository-wide cleanups as a side effect of another change.
+
+Record durable discoveries and unresolved verification in
+[handoff](handoff.md). Record significant architectural decisions there
+with the rationale, alternatives and affected contracts, linking to the
+implementation or issue. Keep the roadmap for open deliverables, the
+changelog for user-visible changes, and this guide for stable architecture.
+Do not use the handoff as a chat log or duplicate those documents.
+
 ## The gate
 
 Every change passes the gate before review. One command runs it from any
